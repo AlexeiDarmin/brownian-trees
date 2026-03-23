@@ -47,7 +47,7 @@ export function Simulation3D({ sim, stepsPerFrame }: Simulation3DProps) {
     if (!mesh) return;
 
     const agg = sim.aggregate;
-    const count = agg.length;
+    const count = Math.min(agg.length, sim.maxAggregate);
 
     // Only update new instances (already-placed ones don't move)
     for (let i = lastRenderedRef.current; i < count; i++) {

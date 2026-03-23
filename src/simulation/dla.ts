@@ -118,9 +118,6 @@ export function stepDLA(state: DLAState, stepsPerFrame: number): number {
   const { occupied, aggregate, walkers, is3D, gridHalf, maxAggregate } = state;
   const nbrs = neighbors(is3D);
   let attached = 0;
-  // Track how many consecutive stick-attempts hit an already-occupied cell
-  let failedSticks = 0;
-  const maxFailedSticks = walkers.length * 50;
 
   for (let s = 0; s < stepsPerFrame; s++) {
     if (walkers.length === 0) {
@@ -133,15 +130,15 @@ export function stepDLA(state: DLAState, stepsPerFrame: number): number {
 
       // Random walk: pick a random neighbor direction
       const dir = nbrs[Math.floor(Math.random() * nbrs.length)];
-      w.x += dir.x;
-      w.y += dir.y;
-      w.z += dir.z;
+      const nx = w.x + dir.x;
+      const ny = w.y + dir.y;
+      const nz = w.z + dir.z;
 
       // Check if out of bounds → respawn
       if (
-        w.x < -gridHalf || w.x > gridHalf ||
-        w.y < -gridHalf || w.y > gridHalf ||
-        (is3D && (w.z < -gridHalf || w.z > gridHalf))
+        nx < -gridHalf || nx > gridHalf ||
+        ny < -gridHalf || ny > gridHalf ||
+        (is3D && (nz < -gridHalf || nz > gridHalf))
       ) {
         const spawn = spawnWalker(gridHalf, is3D);
         w.x = spawn.x;
@@ -149,6 +146,16 @@ export function stepDLA(state: DLAState, stepsPerFrame: number): number {
         w.z = spawn.z;
         continue;
       }
+
+      // Don't walk onto an occupied cell — skip this step
+      if (occupied.has(key(nx, ny, nz))) {
+        continue;
+      }
+
+      // Commit the move
+      w.x = nx;
+      w.y = ny;
+      w.z = nz;
 
       // Check adjacency to the aggregate
       let stuck = false;
@@ -160,36 +167,22 @@ export function stepDLA(state: DLAState, stepsPerFrame: number): number {
       }
 
       if (stuck) {
-        const k = key(w.x, w.y, w.z);
-        if (!occupied.has(k)) {
-          occupied.add(k);
-          aggregate.push({ x: w.x, y: w.y, z: w.z });
-          attached++;
-          failedSticks = 0;
-        } else {
-          // Cell already taken — track stagnation
-          failedSticks++;
-          if (failedSticks >= maxFailedSticks) {
-            // Grid is saturated, no open adjacent cells remain
-            state.done = true;
-            return attached;
-          }
+        occupied.add(key(w.x, w.y, w.z));
+        aggregate.push({ x: w.x, y: w.y, z: w.z });
+        attached++;
+
+        if (aggregate.length >= maxAggregate) {
+          // Limit reached — remove all walkers and stop
+          walkers.length = 0;
+          state.done = true;
+          return attached;
         }
 
         // Replace this walker with a new one
-        if (aggregate.length < maxAggregate) {
-          const spawn = spawnWalker(gridHalf, is3D);
-          w.x = spawn.x;
-          w.y = spawn.y;
-          w.z = spawn.z;
-        } else {
-          // Remove walker, simulation winding down
-          walkers.splice(i, 1);
-          if (walkers.length === 0) {
-            state.done = true;
-            return attached;
-          }
-        }
+        const spawn = spawnWalker(gridHalf, is3D);
+        w.x = spawn.x;
+        w.y = spawn.y;
+        w.z = spawn.z;
       }
     }
   }

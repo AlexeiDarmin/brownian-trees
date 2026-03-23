@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { useControls, Leva, button } from "leva";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -10,47 +10,60 @@ import "./App.css";
 
 function App() {
   const [restartKey, setRestartKey] = useState(0);
+  const prevModeRef = useRef<"2D" | "3D">("2D");
 
-  const { mode, walkers, speed, gridSize, maxParticles } = useControls({
-    mode: {
-      value: "2D" as "2D" | "3D",
-      options: ["2D", "3D"],
-      label: "Mode",
-    },
-    walkers: {
-      value: CONFIG.WALKERS,
-      min: 1,
-      max: 200,
-      step: 1,
-      label: "Walkers",
-    },
-    speed: {
-      value: CONFIG.STEPS_PER_FRAME,
-      min: 10,
-      max: 2000,
-      step: 10,
-      label: "Steps / Frame",
-    },
-    gridSize: {
-      value: CONFIG.GRID_HALF,
-      min: 20,
-      max: 200,
-      step: 5,
-      label: "Grid Half-Size",
-    },
-    maxParticles: {
-      value: CONFIG.MAX_AGGREGATE,
-      min: 500,
-      max: 30000,
-      step: 500,
-      label: "Max Particles",
-    },
-    restart: button(() => {
-      setRestartKey((k) => k + 1);
+  const [{ mode, walkers, speed, gridSize, maxParticles }, set] = useControls(
+    () => ({
+      mode: {
+        value: "2D" as "2D" | "3D",
+        options: ["2D", "3D"],
+        label: "Mode",
+      },
+      walkers: {
+        value: CONFIG.WALKERS,
+        min: 1,
+        max: 200,
+        step: 1,
+        label: "Walkers",
+      },
+      speed: {
+        value: CONFIG.STEPS_PER_FRAME,
+        min: 10,
+        max: 2000,
+        step: 10,
+        label: "Steps / Frame",
+      },
+      gridSize: {
+        value: CONFIG.GRID_HALF,
+        min: 20,
+        max: 200,
+        step: 5,
+        label: "Grid Half-Size",
+      },
+      maxParticles: {
+        value: CONFIG.MAX_AGGREGATE,
+        min: 500,
+        max: 30000,
+        step: 500,
+        label: "Max Particles",
+      },
+      restart: button(() => {
+        setRestartKey((k) => k + 1);
+      }),
     }),
-  });
+  );
 
   const is3D = mode === "3D";
+
+  // When mode toggles, update gridSize to the appropriate default
+  useEffect(() => {
+    if (mode !== prevModeRef.current) {
+      prevModeRef.current = mode as "2D" | "3D";
+      set({
+        gridSize: mode === "3D" ? CONFIG.GRID_HALF_3D : CONFIG.GRID_HALF,
+      });
+    }
+  }, [mode, set]);
 
   // Create simulation — recreated when key params change
   const simKey = `${mode}-${walkers}-${gridSize}-${maxParticles}-${restartKey}`;
